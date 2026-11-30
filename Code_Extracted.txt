@@ -1,0 +1,251 @@
+Experiment 8
+    AIM: Develop Inventory Management Module using ADO.NET & CRUD
+
+    operations.
+
+
+    Source: ProductServices.cs
+
+    using Microsoft.Data.SqlClient;
+    using InventoryManagement.Models;
+    namespace InventoryManagement.Services
+    {
+      public class ProductService
+      {
+        private readonly string _connectionString;
+        public ProductService(IConfiguration configuration)
+        {
+          _connectionString = configuration.GetConnectionString("InventoryConnection")
+            ?? throw new InvalidOperationException(
+              "InventoryConnection is missing from appsettings.json.");
+        }
+        // READ: Get all products
+        public List<Product> GetAll()
+        {
+          List<Product> products = new List<Product>();
+            using SqlConnection connection = new SqlConnection(_connectionString);
+            connection.Open();
+            string query = "SELECT ProductId, ProductName, Quantity, Price, Category FROM dbo.Products";
+            using SqlCommand command = new SqlCommand(query, connection);
+            using SqlDataReader reader = command.ExecuteReader();
+            while (reader.Read())
+            {
+              products.Add(new Product
+              {
+                 ProductId = Convert.ToInt32(reader["ProductId"]),
+                 ProductName = Convert.ToString(reader["ProductName"]) ?? string.Empty,
+                 Quantity = Convert.ToInt32(reader["Quantity"]),
+                 Price = Convert.ToDecimal(reader["Price"]),
+                 Category = Convert.ToString(reader["Category"]) ?? string.Empty
+              });
+            }
+            return products;
+        }
+        // READ: Get one product
+        public Product? GetById(int id)
+
+
+
+
+        {
+            using SqlConnection connection = new SqlConnection(_connectionString);
+            connection.Open();
+        string query = "SELECT ProductId, ProductName, Quantity, Price, Category FROM dbo.Products
+    WHERE ProductId = @ProductId";
+            using SqlCommand command = new SqlCommand(query, connection);
+            command.Parameters.AddWithValue("@ProductId", id);
+            using SqlDataReader reader = command.ExecuteReader();
+            if (reader.Read())
+            {
+               return new Product
+               {
+                  ProductId = Convert.ToInt32(reader["ProductId"]),
+                  ProductName = Convert.ToString(reader["ProductName"]) ?? string.Empty,
+                  Quantity = Convert.ToInt32(reader["Quantity"]),
+                  Price = Convert.ToDecimal(reader["Price"]),
+                  Category = Convert.ToString(reader["Category"]) ?? string.Empty
+               };
+            }
+            return null;
+        }
+        // CREATE: Add a product
+        public void Add(Product product)
+        {
+          using SqlConnection connection = new SqlConnection(_connectionString);
+          connection.Open();
+            string query = @"INSERT INTO dbo.Products
+              (ProductName, Quantity, Price, Category)
+              VALUES (@ProductName, @Quantity, @Price, @Category)";
+            using SqlCommand command = new SqlCommand(query, connection);
+            command.Parameters.AddWithValue("@ProductName", product.ProductName);
+            command.Parameters.AddWithValue("@Quantity", product.Quantity);
+            command.Parameters.AddWithValue("@Price", product.Price);
+            command.Parameters.AddWithValue("@Category", product.Category);
+            command.ExecuteNonQuery();
+        }
+        // UPDATE: Edit a product
+        public void Update(Product product)
+        {
+          using SqlConnection connection = new SqlConnection(_connectionString);
+          connection.Open();
+            string query = @"UPDATE dbo.Products
+              SET ProductName = @ProductName,
+                 Quantity = @Quantity,
+                 Price = @Price,
+                 Category = @Category
+              WHERE ProductId = @ProductId";
+            using SqlCommand command = new SqlCommand(query, connection);
+            command.Parameters.AddWithValue("@ProductId", product.ProductId);
+
+                command.Parameters.AddWithValue("@ProductName", product.ProductName);
+                command.Parameters.AddWithValue("@Quantity", product.Quantity);
+                command.Parameters.AddWithValue("@Price", product.Price);
+                command.Parameters.AddWithValue("@Category", product.Category);
+                command.ExecuteNonQuery();
+            }
+            // DELETE: Remove a product
+            public void Delete(int id)
+            {
+              using SqlConnection connection = new SqlConnection(_connectionString);
+              connection.Open();
+                string query = "DELETE FROM dbo.Products WHERE ProductId = @ProductId";
+                using SqlCommand command = new SqlCommand(query, connection);
+                command.Parameters.AddWithValue("@ProductId", id);
+                command.ExecuteNonQuery();
+            }
+        }
+    }
+
+
+
+    Source: ProductController.cs/Controllers
+
+    Code:
+    using Microsoft.AspNetCore.Mvc;
+    using InventoryManagement.Models;
+    using InventoryManagement.Services;
+    namespace InventoryManagement.Controllers
+    {
+      public class ProductsController : Controller
+      {
+        private readonly ProductService _productService;
+            public ProductsController(ProductService productService)
+            {
+              _productService = productService;
+            }
+            // READ: Display all products
+            public IActionResult Index()
+            {
+              return View(_productService.GetAll());
+            }
+            // CREATE: Display the form
+            public IActionResult Create()
+            {
+              return View();
+            }
+            // CREATE: Save the product
+            [HttpPost]
+            [ValidateAntiForgeryToken]
+            public IActionResult Create(Product product)
+            {
+
+                if (ModelState.IsValid)
+                {
+                   _productService.Add(product);
+                   return RedirectToAction(nameof(Index));
+                }
+                return View(product);
+            }
+            // UPDATE: Display the edit form
+            public IActionResult Edit(int id)
+            {
+              var product = _productService.GetById(id);
+                if (product == null)
+                   return NotFound();
+                return View(product);
+            }
+            // UPDATE: Save changes
+            [HttpPost]
+            [ValidateAntiForgeryToken]
+            public IActionResult Edit(Product product)
+            {
+              if (ModelState.IsValid)
+              {
+                 _productService.Update(product);
+                 return RedirectToAction(nameof(Index));
+              }
+                return View(product);
+            }
+            // DELETE: Remove a product
+            [HttpPost]
+            [ValidateAntiForgeryToken]
+            public IActionResult Delete(int id)
+            {
+              _productService.Delete(id);
+              return RedirectToAction(nameof(Index));
+            }
+        }
+    }
+
+
+    Source: Index.cshtml/Products/Views
+
+    Code:
+    using Microsoft.AspNetCore.Mvc;
+    using Microsoft.AspNetCore.Mvc.RazorPages;
+    namespace InventoryManagement.Views.Products
+    {
+      public class IndexModel : PageModel
+      {
+        public void OnGet()
+        {
+        }
+      }
+    }
+
+
+    Source: Create.cshtml/Products/Views
+
+    Code:
+    @model InventoryManagement.Models.Product
+    @{
+      ViewData["Title"] = "Add Product";
+    }
+    <h2>Add New Product</h2>
+    <form asp-action="Create" method="post">
+      <div class="form-group mb-3">
+        <label asp-for="ProductName">Product Name</label>
+        <input asp-for="ProductName" class="form-control" required />
+      </div>
+        <div class="form-group mb-3">
+          <label asp-for="Quantity">Quantity</label>
+          <input asp-for="Quantity" type="number" min="0" class="form-control" required />
+        </div>
+      <div class="form-group mb-3">
+        <label asp-for="Price">Price</label>
+        <input asp-for="Price" type="number" min="0" step="0.01" class="form-control" required
+    />
+      </div>
+        <div class="form-group mb-3">
+          <label asp-for="Category">Category</label>
+          <input asp-for="Category" class="form-control" required />
+        </div>
+      <button type="submit" class="btn btn-primary">Save Product</button>
+      <a asp-action="Index" class="btn btn-secondary">Back</a>
+    </form>
+
+
+    Source: Edit.cshtml/Products/Views
+
+    Code:
+    using Microsoft.AspNetCore.Mvc;
+    using Microsoft.AspNetCore.Mvc.RazorPages;
+    namespace InventoryManagement.Views.Products
+    {
+      public class EditModel : PageModel
+      {
+        public void OnGet()
+        {
+            }
+        }
+    }
